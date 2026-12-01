@@ -22,7 +22,7 @@ conexiones de fuera del país (en su `RESOLVER`, `"via": "mx"`).
 - El Worker `congreso-archivo` (`congreso-extractor/archivo/`) lo llama por
   service binding con su propio token, el secret `TOKEN_ARCHIVO` (el mismo
   valor que su `EGRESS_TOKEN`).
-- Uso: `GET https://egress-mx.<cuenta>.workers.dev/?url=<URL oficial>`; un
+- Uso: `GET https://egress-mx.constitucion.app/?url=<URL oficial>`; un
   `POST` con cuerpo de formulario se reenvía igual (lo usa `congreso-extractor`
   para las listas de votación de la Gaceta).
 
@@ -33,7 +33,7 @@ fuera de la lista). Lo que conteste la fuente pasa con su mismo código.
 
 ## Salud
 
-`GET https://egress-mx.danielcardeenas.workers.dev/salud`, con la misma
+`GET https://egress-mx.constitucion.app/salud`, con la misma
 cabecera `Authorization: Bearer <token>` (sin ella, 401). No descarga de
 ninguna fuente; contesta 200 con:
 

@@ -65,7 +65,7 @@ RESOLVERS: dict[str, dict] = {
 
 # Worker de Cloudflare en México (ver egress-mx/): para los estados cuyo
 # sitio rechaza IP de fuera del país ("via": "mx" en su RESOLVER).
-EGRESS_MX = os.environ.get("EGRESS_MX_URL", "https://egress-mx.danielcardeenas.workers.dev/")
+EGRESS_MX = os.environ.get("EGRESS_MX_URL", "https://egress-mx.constitucion.app/")
 
 
 def via_mx(url: str) -> tuple[str, dict]:

@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      EGRESS_URL: https://egress-mx.danielcardeenas.workers.dev
+      EGRESS_URL: https://egress-mx.constitucion.app
     steps:
       - uses: actions/checkout@v5
         with:

@@ -120,7 +120,7 @@ jobs:
           # definitivo: el token no es el del Worker.
           for dominio in $(python3 -c 'import json; print(" ".join(json.load(open("egress-mx/permitidos.json"))["dominios"]))'); do
             codigo=$(curl -sS --max-time 90 -H "Authorization: Bearer $EGRESS_MX_TOKEN" -o /tmp/egress.txt -w '%{http_code}' \
-              "https://egress-mx.danielcardeenas.workers.dev/?url=https%3A%2F%2F$dominio%2F") || codigo=000
+              "https://egress-mx.constitucion.app/?url=https%3A%2F%2F$dominio%2F") || codigo=000
             echo "$dominio: HTTP $codigo"
             if [ "$codigo" = 401 ]; then
               echo "::error::El Worker egress-mx rechazó EGRESS_MX_TOKEN (no coincide con su secret TOKEN)."
