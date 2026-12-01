@@ -6,7 +6,7 @@
   // centro de datos de Ciudad de México, cuya salida aceptan los sitios .gob.mx
   // que bloquean IP extranjeras.
   "placement": { "region": "aws:mx-central-1" },
-  "workers_dev": true,
+  "workers_dev": false,
   "routes": [{ "pattern": "egress-mx.constitucion.app", "custom_domain": true }],
   "preview_urls": false
 }
