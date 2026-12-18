@@ -138,6 +138,16 @@ está mal, se corrige aquí.
   No relanzan nada, no abren issues y no avisan a la web: si una falla o agota
   su tiempo, el supervisor la relanza con los mismos inputs y deja constancia,
   y también redespliega constitucion.app cuando cambian los datos.
+- `vigilar-cpeum.yml` trabaja sobre la rama `extraccion` de
+  `constitucion-mexicana` cuando existe (su primer paso lo decide): entonces
+  `main` de ese repo es la línea del tiempo desde 1917, un commit por
+  publicación del DOF, sin notas. La extracción (texto con notas, PDF,
+  metadata, correcciones) sigue igual en su rama; el job `linea` convierte cada
+  `Tipo: reforma` ya fusionada ahí en el commit siguiente de `main` con
+  `python -m historico siguiente` de `historico-extractor` (ver «La publicación
+  siguiente» en su AGENTS.md), por un PR `linea/cpeum` que `validar_pr.sh`
+  valida rehaciendo esos commits desde la extracción; el job `etiquetas` pone
+  el tag `decreto-NNN`. Una corrección de lectura no llega a `main`.
 - `leyes-estatales` también guarda las demás leyes de cada estado
   (`{estado}/{ley}/`, `fuentes.json`), que produce y vigila fiscal-extractor
   (`vigilar-leyes-estatales.yml`, ver su AGENTS.md). Esta vigilancia solo toca

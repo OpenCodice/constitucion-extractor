@@ -8,6 +8,12 @@ run-name: "vigilar-cpeum origen=[${{ inputs.origen }}]"
 #
 # El PR trae solo el texto + metadata (regeneración determinista y gratuita).
 #
+# Cuando `main` de constitucion-mexicana es la línea del tiempo (un commit por
+# publicación del DOF desde 1917), todo lo anterior ocurre en su rama
+# `extraccion`, y el job `linea` convierte cada reforma ya fusionada ahí en el
+# commit siguiente de `main` (historico-extractor, `python -m historico
+# siguiente`), por su propio PR.
+#
 # Vive en el extractor, no en el repo de datos, para que el historial de
 # constitucion-mexicana solo tenga cambios de texto legal. Lo lanza el supervisor
 # (OpenCodice/supervisor), que también lo relanza si falla y redespliega la web;
@@ -44,11 +50,25 @@ jobs:
     timeout-minutes: 350
     outputs:
       pr: ${{ steps.pr.outputs.pull-request-number }}
+      rama: ${{ steps.rama.outputs.rama }}
     steps:
+      - name: Rama de la extracción
+        id: rama
+        run: |
+          # ls-remote sale con 2 solo cuando la rama no existe; un fallo de
+          # red no puede pasar por «no existe» y mandar la extracción a main.
+          git ls-remote --exit-code --heads https://github.com/OpenCodice/constitucion-mexicana.git extraccion > /dev/null && rc=0 || rc=$?
+          case "$rc" in
+            0) echo "rama=extraccion" >> "$GITHUB_OUTPUT" ;;
+            2) echo "rama=main" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::No se pudo consultar las ramas del repo de datos (código $rc)."; exit 1 ;;
+          esac
+
       - name: Checkout del repo de datos
         uses: actions/checkout@v5
         with:
           repository: OpenCodice/constitucion-mexicana
+          ref: ${{ steps.rama.outputs.rama }}
           token: ${{ secrets.PR_TOKEN }}
           fetch-depth: 0
           persist-credentials: false
@@ -249,7 +269,7 @@ jobs:
           # Si el secret no existe, cae al GITHUB_TOKEN y el PR no se fusiona.
           token: ${{ secrets.PR_TOKEN || github.token }}
           branch: reforma/cpeum-deteccion-automatica
-          base: main
+          base: ${{ steps.rama.outputs.rama }}
           title: '🏛️ Posible reforma a la CPEUM (detección automática)'
           body-path: /tmp/cuerpo.md
           labels: |
@@ -296,12 +316,124 @@ jobs:
     secrets:
       PR_TOKEN: ${{ secrets.PR_TOKEN }}
 
+  linea:
+    # La línea del tiempo: cada reforma que la extracción ya tiene fusionada
+    # y que main todavía no trae se proyecta como su commit siguiente. Corre
+    # aunque esta vigilancia no haya encontrado nada: una reforma anterior
+    # puede estar esperando a que la cronología traiga su decreto.
+    needs: [vigilar, revisar]
+    if: ${{ !cancelled() && needs.vigilar.outputs.rama == 'extraccion' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      pr: ${{ steps.pr.outputs.pull-request-number }}
+    steps:
+      - name: Checkout de la línea del tiempo
+        uses: actions/checkout@v5
+        with:
+          repository: OpenCodice/constitucion-mexicana
+          ref: main
+          token: ${{ secrets.PR_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Clonar historico-extractor e instalar dependencias
+        run: |
+          git clone --depth 1 https://github.com/OpenCodice/historico-extractor.git /tmp/historico
+          pip install -r /tmp/historico/requirements.txt
+
+      - name: Cronología de los decretos
+        run: |
+          curl -fsSL --retry 3 -o /tmp/cronologia.json \
+            https://raw.githubusercontent.com/OpenCodice/congreso-mexicano/main/cronologia/cpeum.json
+
+      - name: Proyectar las reformas pendientes
+        id: proyectar
+        run: |
+          cd /tmp/historico
+          python -m historico siguiente --repo "$GITHUB_WORKSPACE" \
+            --cronologia /tmp/cronologia.json --decretos /tmp/decretos | tee /tmp/siguiente.txt
+          grep -E '^commits=[0-9]+$' /tmp/siguiente.txt >> "$GITHUB_OUTPUT"
+          if grep -q '^aplazada=' /tmp/siguiente.txt; then
+            { echo "## Reforma aplazada en la línea del tiempo"; sed -n 's/^aplazada=//p' /tmp/siguiente.txt; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Abrir Pull Request
+        id: pr
+        if: steps.proyectar.outputs.commits != '0'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.PR_TOKEN || github.token }}
+          branch: linea/cpeum
+          base: main
+          title: '🏛️ Línea del tiempo de la CPEUM: publicación nueva'
+          body: |
+            Cada commit es una publicación del DOF que la vigilancia ya verificó contra el PDF oficial
+            en la rama `extraccion`: los artículos que cambió, sin notas, los transitorios de su decreto
+            y la metadata. La validación rehace estos commits desde la extracción y exige que coincidan.
+          labels: |
+            automatico
+            verificado
+          delete-branch: true
+
+  revisar-linea:
+    needs: linea
+    if: ${{ !cancelled() && needs.linea.outputs.pr != '' }}
+    uses: ./.github/workflows/revisar-pr.yml
+    with:
+      repo: OpenCodice/constitucion-mexicana
+      pr: ${{ needs.linea.outputs.pr }}
+      prefijo: linea/
+    secrets:
+      PR_TOKEN: ${{ secrets.PR_TOKEN }}
+
+  etiquetas:
+    # El tag `decreto-NNN` es la dirección estable de cada versión. Se pone
+    # después de fusionar (el rebase le da otro hash al commit) y en cada
+    # corrida, por si una anterior se quedó sin ponerlo.
+    needs: [vigilar, revisar-linea]
+    if: ${{ !cancelled() && needs.vigilar.outputs.rama == 'extraccion' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout de la línea del tiempo
+        uses: actions/checkout@v5
+        with:
+          repository: OpenCodice/constitucion-mexicana
+          ref: main
+          token: ${{ secrets.PR_TOKEN }}
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Clonar historico-extractor e instalar dependencias
+        run: |
+          git clone --depth 1 https://github.com/OpenCodice/historico-extractor.git /tmp/historico
+          pip install -r /tmp/historico/requirements.txt
+
+      - name: Tag de cada decreto
+        run: |
+          cd /tmp/historico
+          nuevas=$(python -m historico siguiente --repo "$GITHUB_WORKSPACE" --linea origin/main --etiquetar)
+          [ -n "$nuevas" ] || { echo "Todos los decretos tienen su tag."; exit 0; }
+          refs=()
+          for etiqueta in $nuevas; do refs+=("refs/tags/$etiqueta"); done
+          git -C "$GITHUB_WORKSPACE" push origin "${refs[@]}"
+
   estado:
     # El supervisor (OpenCodice/supervisor) lee el nombre de este job para saber
     # si quedó otra tanda, y el artefacto `cadena` para saber cómo terminó cada
     # job y qué pidió.
     name: "estado pendiente=[false]"
-    needs: [vigilar, revisar]
+    needs: [vigilar, revisar, linea, revisar-linea, etiquetas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
