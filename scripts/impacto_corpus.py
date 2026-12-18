@@ -41,10 +41,21 @@ def _git(repo, *args, binario=False):
     return r.stdout if binario else r.stdout.decode("utf-8")
 
 
+def rama_de_extraccion(nombre: str) -> list[str]:
+    """`main` de constitucion-mexicana puede ser la línea del tiempo desde
+    1917; entonces lo que produce el extractor (con su PDF en `fuente/`) está
+    en la rama `extraccion`."""
+    r = subprocess.run(["git", "ls-remote", "--exit-code", "--heads", f"{ORG}/{nombre}.git", "extraccion"],
+                       capture_output=True)
+    if r.returncode not in (0, 2):
+        raise RuntimeError(f"no se pudieron consultar las ramas de {nombre}")
+    return ["--branch", "extraccion"] if r.returncode == 0 else []
+
+
 def clonar(nombre: str, destino: Path) -> Path:
     if not (destino / ".git").exists():
-        subprocess.run(["git", "clone", "-q", "--depth", "1", f"{ORG}/{nombre}.git", str(destino)],
-                       check=True)
+        subprocess.run(["git", "clone", "-q", "--depth", "1", *rama_de_extraccion(nombre),
+                        f"{ORG}/{nombre}.git", str(destino)], check=True)
     return destino
 
 
