@@ -44,3 +44,10 @@ def test_encabezado_de_pagina():
               "Última actualización: 07/09/2026.\nTexto legal.")
     assert _strip_headers(pagina, PERFIL).strip() == "Texto legal."
     assert version_encabezado(pagina) == date(2026, 9, 7)
+
+
+def test_encabezado_de_pagina_dia_sin_cero():
+    pagina = ("CONSTITUCIÓN POLÍTICA DEL ESTADO DE\nAGUASCALIENTES\n"
+              "Última actualización: 3/12/2026.\nTexto legal.")
+    assert _strip_headers(pagina, PERFIL).strip() == "Texto legal."
+    assert version_encabezado(pagina) == date(2026, 12, 3)

@@ -84,7 +84,7 @@ def preprocesar(texto: str) -> str:
     return separar_notas(quitar_denominaciones(texto))
 
 
-_VERSION_RE = re.compile(r"Última actualización: (\d{2})/(\d{2})/(\d{4})")
+_VERSION_RE = re.compile(r"Última actualización: (\d{1,2})/(\d{1,2})/(\d{4})")
 
 
 def version_encabezado(texto: str) -> Optional[date]:
@@ -105,7 +105,7 @@ _BASE = perfil_estatal(
     # "CONSTITUCIÓN POLÍTICA DEL ESTADO DE" como prefijo también tocaría citas.
     page_footer_re=re.compile(
         r"(?:CONSTITUCIÓN POLÍTICA DEL ESTADO DE|AGUASCALIENTES|"
-        r"Última actualización: \d{2}/\d{2}/\d{4}\.?)$"),
+        r"Última actualización: \d{1,2}/\d{1,2}/\d{4}\.?)$"),
     # El articulado cierra en "ARTICULOS TRANSITORIOS." (con punto).
     transitorios_re=re.compile(
         r"^[ \t]*(?:Art[íi]culos?\s+Transitorios?|TRANSITORIOS?)\.?[ \t]*$",
